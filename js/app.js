@@ -144,10 +144,38 @@ function parseText(txt,isFile){
   if(rows.length&&/^(term|word|слово|термин|english|английский)$/i.test(rows[0][0]||''))rows.shift();
   return rows.filter(r=>r[0]).map(r=>({term:r[0],tr:r[1]||'',ipa:r[2]||'',def:r[3]||'',ex:r[4]?r[4].split(/\s*\|\s*/).filter(Boolean):[]}));
 }
-let impRows=[];
+let impRows=[],impCards=null;
+/* Блок карточек от Claude: {"cards":[{слово…},{"kind":"gram",…}]} */
+function parseCards(txt){
+  const s=String(txt||'').trim();if(!/^[\[{]/.test(s))return null;
+  let j;try{j=JSON.parse(s)}catch(e){return{err:1,words:[],rules:[]}}
+  const arr=Array.isArray(j)?j:(j&&(j.cards||j.items));if(!Array.isArray(arr))return{err:1,words:[],rules:[]};
+  const str=x=>typeof x==='string'?x.trim():'';const strs=x=>Array.isArray(x)?x.map(str).filter(Boolean):[];
+  const words=[],rules=[];
+  for(const c of arr){
+    if(!c||typeof c!=='object')continue;
+    if(c.kind==='gram'||(c.title&&Array.isArray(c.pats))){
+      const pats=(Array.isArray(c.pats)?c.pats:[]).map(p=>({f:str(p&&p.f),m:str(p&&p.m),ex:strs(p&&p.ex),err:(Array.isArray(p&&p.err)?p.err:[]).map(x=>({w:str(x&&x.w),r:str(x&&x.r)})).filter(x=>x.w&&x.r)})).filter(p=>p.f);
+      if(str(c.title))rules.push({kind:'gram',title:str(c.title),topic:str(c.topic),expl:str(c.expl),pats});
+    }else if(str(c.term))words.push({kind:'word',term:str(c.term),type:TYPES[c.type]?c.type:'word',tr:str(c.tr),ipa:str(c.ipa),def:str(c.def),ex:strs(c.ex),topic:str(c.topic)});
+  }
+  return{words,rules};
+}
+function cardsPreview(c){
+  impCards=c;impRows=[];
+  const b=$('#impb'),el=$('#imp-prev');
+  if(c.err){el.innerHTML='<p class="muted" style="font-size:14px;margin:0">Похоже на блок карточек, но он скопирован не полностью. Скопируй его ещё раз целиком, от первой до последней скобки.</p>';b.disabled=true;b.textContent='Добавить';return}
+  const hw=new Set(all().filter(i=>i.kind==='word').map(i=>norm(i.term))),hg=new Set(all().filter(i=>i.kind==='gram').map(i=>norm(i.title)));
+  const nw=c.words.filter(w=>!hw.has(norm(w.term))),ng=c.rules.filter(r=>!hg.has(norm(r.title)));
+  const dup=c.words.length-nw.length+c.rules.length-ng.length,n=nw.length+ng.length;
+  el.innerHTML=`<div class="prev">${nw.map(w=>`<div><b>${esc(w.term)}</b><span class="muted">${esc(w.tr)}</span></div>`).join('')}${ng.map(r=>`<div><b>${esc(r.title)}</b><span class="muted">правило, ${plural(r.pats.length,'формула','формулы','формул')}</span></div>`).join('')}</div><p class="muted" style="font-size:14px;margin:6px 0 0">Блок от Claude: ${plural(nw.length,'слово','слова','слов')}, ${plural(ng.length,'правило','правила','правил')}${dup?`. Уже есть и будут пропущены: ${dup}`:''}. Тема и тип берутся из карточек.</p>`;
+  b.disabled=!n;b.textContent=n?'Добавить '+n:'Добавить';
+}
+function impInput(txt,isFile){const c=parseCards(txt);if(c)cardsPreview(c);else{impCards=null;impPreview(parseText(txt,isFile))}}
 function fImport(){
+  impCards=null;impRows=[];
   openModal(`<div class="form">${mhead('Импорт слов')}
-  <label>Вставь список, по одной записи на строку<textarea id="imp" rows="7" placeholder="reluctant — неохотный&#10;put off — откладывать&#10;break the ice — растопить лёд"></textarea><small>Подойдут разделители « — », « - », «;», «=», табуляция. Из Excel можно скопировать столбцы прямо сюда: слово, перевод, транскрипция, толкование, пример. В Quizlet: «Экспорт», между термином и определением «Табуляция», между карточками «Новая строка».</small></label>
+  <label>Вставь список по одной записи на строку или блок карточек от Claude<textarea id="imp" rows="7" placeholder="reluctant — неохотный&#10;put off — откладывать&#10;break the ice — растопить лёд"></textarea><small>Подойдут разделители « — », « - », «;», «=», табуляция. Из Excel можно скопировать столбцы прямо сюда: слово, перевод, транскрипция, толкование, пример. В Quizlet: «Экспорт», между термином и определением «Табуляция», между карточками «Новая строка». Блок от Claude вставляй целиком, как скопировал.</small></label>
   <label>Или выбери файл .csv или .txt<input type="file" id="impf" accept=".csv,.txt,.tsv,text/csv,text/plain"></label>
   <div class="g2"><label>Тема или набор<input id="imp-topic" list="topics" value="${esc(S.lastTopic||'')}" placeholder="например, Unit 5"></label><label>Тип<select id="imp-type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div>
   <div id="imp-prev"></div>
@@ -163,6 +191,13 @@ function impPreview(rows){
 function doImport(){
   const ex=new Set(all().filter(i=>i.kind==='word').map(i=>norm(i.term)));
   const topic=$('#imp-topic').value.trim(),type=$('#imp-type').value;let n=0;const t0=Date.now();
+  if(impCards&&!impCards.err){
+    const hg=new Set(all().filter(i=>i.kind==='gram').map(i=>norm(i.title)));let k=0,nw=0,ng=0;
+    impCards.words.forEach(w=>{if(ex.has(norm(w.term)))return;ex.add(norm(w.term));put({...w,id:uid(),created:t0-(k++),topic:w.topic||topic});nw++});
+    impCards.rules.forEach(r=>{if(hg.has(norm(r.title)))return;hg.add(norm(r.title));put({...r,id:uid(),created:t0-(k++),topic:r.topic||topic});ng++});
+    impCards=null;closeModal();toast('Добавлено: '+plural(nw,'слово','слова','слов')+', '+plural(ng,'правило','правила','правил'),4000);
+    S.view=ng&&!nw?'gram':'vocab';S.f={q:'',type:'',topic:''};location.hash=S.view;render();return;
+  }
   impRows.forEach((r,j)=>{if(ex.has(norm(r.term)))return;ex.add(norm(r.term));put({id:uid(),kind:'word',created:t0-j,type,topic,...r});n++});
   S.lastTopic=topic;closeModal();toast('Добавлено '+plural(n,'слово','слова','слов')+'. Транскрипцию и примеры можно дописать кнопкой «Дополнить из словаря»',4500);S.view='vocab';S.f={q:'',type:'',topic:''};location.hash='vocab';render();
 }
@@ -272,7 +307,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.f.q=t.value;S.limit=120;$('#vlist').innerHTML=vocabList()}
   else if(t.id==='gq'){S.gq=t.value;const p=t.selectionStart;render();const n=$('#gq');if(n){n.focus();n.setSelectionRange(p,p)}}
-  else if(t.id==='imp')impPreview(parseText(t.value,false));
+  else if(t.id==='imp')impInput(t.value,false);
   else if(t.id==='w-tr')trSync();
 });
 document.addEventListener('change',e=>{
@@ -281,7 +316,7 @@ document.addEventListener('change',e=>{
   else if(t.id==='ttopic'){S.ttopic=t.value;render()}
   else if(t.id==='auto'){S.auto=t.checked;try{localStorage.setItem(LS+'-auto',t.checked?'1':'0')}catch(err){}}
   else if(t.id==='restf'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{$('#rest').value=String(r.result||'')};r.readAsText(t.files[0])}
-  else if(t.id==='impf'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{const txt=String(r.result||'');$('#imp').value=txt;impPreview(parseText(txt,true))};r.readAsText(t.files[0])}
+  else if(t.id==='impf'&&t.files&&t.files[0]){const r=new FileReader();r.onload=()=>{const txt=String(r.result||'');$('#imp').value=txt;impInput(txt,true)};r.readAsText(t.files[0])}
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!ov.hidden){closeModal();return}
