@@ -45,17 +45,21 @@ button,input,textarea,select{font:inherit;color:inherit}
 .tabs button{background:none;border:0;color:#fff;opacity:.82;padding:0 14px;border-radius:10px;font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:7px}
 .tabs button svg{width:20px;height:20px;display:none}
 .tabs button[aria-current=true]{background:rgba(255,255,255,.2);opacity:1}
+.btabs{display:none}
 .sync{margin-left:auto;font-size:13px;display:flex;align-items:center;gap:7px;white-space:nowrap;background:none;border:0;color:#fff;cursor:pointer;min-height:44px;padding:0 6px;border-radius:10px}
 .sync:hover{background:rgba(255,255,255,.15)}
 .sync i{width:9px;height:9px;border-radius:50%;background:#fff;flex:none}
 .sync[data-s=wait] i{opacity:.5}.sync[data-s=local] i,.sync[data-s=out] i{background:transparent;border:2px solid #fff}.sync[data-s=err] i{background:#ffd84d}
 .addbtn{background:#fff;color:var(--red);border:0;border-radius:12px;font-weight:700;padding:0 16px;min-height:42px;cursor:pointer;white-space:nowrap}
 @media(max-width:760px){
-.tabs{position:fixed;z-index:30;left:0;right:0;bottom:0;margin:0;background:var(--bg);border-top:1px solid var(--line);justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
-.tabs button{color:var(--mute);flex:1;flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:4px 2px;min-height:54px;opacity:1}
-.tabs button svg{display:block}
-.tabs button[aria-current=true]{background:none;color:var(--redt)}
-body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+.top .tabs{display:none}
+.btabs{display:flex;position:fixed;z-index:40;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);justify-content:space-around;padding:4px max(4px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));transform:translateZ(0)}
+.btabs button{background:none;border:0;cursor:pointer;color:var(--mute);flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;padding:4px 2px;min-height:54px;border-radius:10px}
+.btabs button svg{width:22px;height:22px}
+.btabs button[aria-current=true]{color:var(--redt)}
+body.kb .btabs{display:none}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+body.kb{padding-bottom:0}
 .sync span{display:none}.logo span{display:none}
 }
 </style>
@@ -261,6 +265,12 @@ body.ai .ai-only{display:inline-flex!important}
 .toggle input{width:20px;height:20px;accent-color:var(--red)}
 </style>
 
+<nav class="btabs" id="btabs" aria-label="Разделы">
+    <button data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20H4z"/><path d="M10 20v-5h4v5"/></svg>Главная</button>
+    <button data-v="vocab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="6" width="16" height="13" rx="2"/><path d="M8 3h8M8 11h8M8 15h5"/></svg>Лексика</button>
+    <button data-v="gram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg>Грамматика</button>
+    <button data-v="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4h10l-1 7H8z"/><path d="M12 11v5M8 20h8M10 16h4"/></svg>Тренировка</button>
+  </nav>
 <div class="ov" id="ov" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <datalist id="topics"></datalist>
@@ -529,7 +539,7 @@ function next(){const s=S.ses;s.i++;if(s.i>=s.tasks.length){s.end=1}else initTas
 /* ---------- views ---------- */
 function render(){
   const v=S.view==='session'?'train':S.view;
-  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.v===v)));
+  document.querySelectorAll('#tabs button,#btabs button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.v===v)));
   $('#topics').innerHTML=topics().map(t=>`<option value="${esc(t)}">`).join('');
   if(S.view==='session')return renderSes();
   main.innerHTML=S.view==='vocab'?vVocab():S.view==='gram'?vGram():S.view==='train'?vTrain():vHome();
@@ -988,6 +998,11 @@ document.addEventListener('keydown',e=>{
   if(t.t==='card'&&!st.flip&&e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();st.flip=1;renderSes();return}
   if(t.t==='letters'&&!st.ans&&e.key.length===1&&/[a-z]/i.test(e.key)){e.preventDefault();letter(e.key.toLowerCase(),null)}
 });
+const isField=el=>el&&(el.tagName==='TEXTAREA'||el.tagName==='SELECT'||(el.tagName==='INPUT'&&!['checkbox','radio','button','file','submit'].includes(el.type)));
+let kbt;
+document.addEventListener('focusin',e=>{if(isField(e.target)){clearTimeout(kbt);document.body.classList.add('kb')}});
+document.addEventListener('focusout',()=>{clearTimeout(kbt);kbt=setTimeout(()=>{if(!isField(document.activeElement))document.body.classList.remove('kb')},120)});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{const open=window.innerHeight-visualViewport.height>140;if(open)document.body.classList.add('kb');else if(!isField(document.activeElement))document.body.classList.remove('kb')});
 function route(){const h=location.hash.slice(1);if(['home','vocab','gram','train'].includes(h)&&S.view!=='session'){S.view=h;render()}}
 window.addEventListener('hashchange',route);
 
