@@ -176,7 +176,7 @@ function fImport(){
   impCards=null;impRows=[];
   openModal(`<div class="form">${mhead('Импорт слов')}
   <label>Вставь список по одной записи на строку или блок карточек от Claude<textarea id="imp" rows="7" placeholder="reluctant — неохотный&#10;put off — откладывать&#10;break the ice — растопить лёд"></textarea><small>Подойдут разделители « — », « - », «;», «=», табуляция. Из Excel можно скопировать столбцы прямо сюда: слово, перевод, транскрипция, толкование, пример. В Quizlet: «Экспорт», между термином и определением «Табуляция», между карточками «Новая строка». Блок от Claude вставляй целиком, как скопировал.</small></label>
-  <label>Или выбери файл .csv или .txt<input type="file" id="impf" accept=".csv,.txt,.tsv,text/csv,text/plain"></label>
+  <label>Или выбери файл (.csv, .txt или .json от Claude)<input type="file" id="impf" accept=".csv,.txt,.tsv,.json,text/csv,text/plain,application/json"></label>
   <div class="g2"><label>Тема или набор<input id="imp-topic" list="topics" value="${esc(S.lastTopic||'')}" placeholder="например, Unit 5"></label><label>Тип<select id="imp-type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div>
   <div id="imp-prev"></div>
   <div class="foot"><button type="button" class="btn l" data-a="close">Отмена</button><button type="button" class="btn red" data-a="do-import" id="impb" disabled>Добавить</button></div></div>`);
