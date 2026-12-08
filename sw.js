@@ -1,7 +1,7 @@
 // Офлайн-режим: сайт открывается и без интернета.
 // Свои файлы берутся из сети, а если её нет, то из кэша. Библиотеки Firebase и шрифты кэшируются один раз.
-const CACHE = 'kartoteka-v1';
-const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+const CACHE = 'kartoteka-v2';
+const SHELL = ['./', './index.html', './styles.css', './js/core.js', './js/ui.js', './js/app.js', './config.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
