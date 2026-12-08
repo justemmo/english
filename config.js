@@ -12,4 +12,11 @@
 //   appId: "1:1234567890:web:abc123"
 // };
 
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDsXYsgaVCaAOKEyMYdY_6pzGybL69Zn2k",
+  authDomain: "english-99616.firebaseapp.com",
+  projectId: "english-99616",
+  storageBucket: "english-99616.firebasestorage.app",
+  messagingSenderId: "812321097628",
+  appId: "1:812321097628:web:68773ae3fbc105cd65aa59"
+};
